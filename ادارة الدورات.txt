@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة الدورات - الإصدار النهائي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .delete-btn {
+            background: #ef4444;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .delete-btn:hover {
+            background: #dc2626;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app"></div>
+
+    <script>
+        // المتغيرات الأساسية
+        let currentUser = null;
+        let users = JSON.parse(localStorage.getItem('users') || '[{"id":1,"username":"admin","password":"admin123","role":"مدير","name":"المدير العام"}]');
+        let courses = JSON.parse(localStorage.getItem('courses') || '[]');
+
+        // حفظ البيانات
+        function saveData() {
+            localStorage.setItem('users', JSON.stringify(users));
+            localStorage.setItem('courses', JSON.stringify(courses));
+        }
+
+        // حذف مستخدم
+        function deleteUser(userId, userName) {
+            if (userId === 1) {
+                alert('❌ لا يمكن حذف حساب المدير الأساسي');
+                return;
+            }
+            
+            if (userId === currentUser.id) {
+                alert('❌ لا يمكنك حذف حسابك الخاص');
+                return;
+            }
+
+            if (confirm(`⚠️ هل أنت متأكد من حذف المستخدم "${userName}"؟\n\nهذا الإجراء لا يمكن التراجع عنه!`)) {
+                if (confirm(`🔴 تأكيد نهائي: سيتم حذف "${userName}" بشكل دائم`)) {
+                    users = users.filter(u => u.id !== userId);
+                    saveData();
+                    alert(`✅ تم حذف المستخدم "${userName}" بنجاح`);
+                    renderUsersPage();
+                }
+            }
+        }
+
+        // صفحة المستخدمين
+        function renderUsersPage() {
+            let usersHTML = '';
+            users.forEach(user => {
+                const isSelf = user.id === currentUser.id;
+                const isAdmin = user.id === 1;
+                
+                usersHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-4 py-3">
+                            <strong>${user.username}</strong>
+                            ${isAdmin ? '<span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs mr-2">حساب رئيسي</span>' : ''}
+                            ${isSelf ? '<span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs mr-2">أنت</span>' : ''}
+                        </td>
+                        <td class="px-4 py-3">${user.name}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-3 py-1 rounded-full text-sm font-semibold ${
+                                user.role === 'مدير' ? 'bg-purple-100 text-purple-800' : 
+                                user.role === 'مشرف' ? 'bg-blue-100 text-blue-800' : 
+                                'bg-green-100 text-green-800'
+                            }">
+                                ${user.role}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">
+                            ${!isAdmin && !isSelf && currentUser.role === 'مدير' ? 
+                                `<button onclick="deleteUser(${user.id}, '${user.name}')" class="delete-btn">
+                                    🗑️ حذف المستخدم
+                                </button>` : 
+                                `<span class="text-gray-400 text-sm">${isAdmin ? '🔒 محمي' : isSelf ? '👤 حسابك' : ''}</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('usersContent').innerHTML = `
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <table class="w-full">
+                        <thead class="bg-indigo-600 text-white">
+                            <tr>
+                                <th class="px-4 py-3 text-right">اسم المستخدم</th>
+                                <th class="px-4 py-3 text-right">الاسم الكامل</th>
+                                <th class="px-4 py-3 text-right">الصلاحية</th>
+                                <th class="px-4 py-3 text-right">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${usersHTML}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // تسجيل الدخول
+        function login(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const user = users.find(u => u.username === username && u.password === password);
+            
+            if (user) {
+                currentUser = user;
+                renderMainApp();
+            } else {
+                alert('اسم المستخدم أو كلمة المرور غير صحيحة');
+            }
+        }
+
+        // الصفحة الرئيسية
+        function renderMainApp() {
+            document.getElementById('app').innerHTML = `
+                <nav class="bg-indigo-600 text-white p-4">
+                    <div class="container mx-auto flex justify-between items-center">
+                        <h1 class="text-xl font-bold">📅 نظام إدارة الدورات</h1>
+                        <div class="flex gap-4 items-center">
+                            <span>${currentUser.name} (${currentUser.role})</span>
+                            <button onclick="location.reload()" class="bg-red-600 px-4 py-2 rounded">خروج</button>
+                        </div>
+                    </div>
+                </nav>
+                
+                <div class="container mx-auto p-4">
+                    <div class="bg-white rounded-lg shadow mb-6">
+                        <div class="flex border-b">
+                            <button onclick="showCourses()" class="flex-1 py-4 px-6 font-semibold hover:bg-gray-50">
+                                إدارة الدورات
+                            </button>
+                            <button onclick="showUsers()" class="flex-1 py-4 px-6 font-semibold hover:bg-gray-50">
+                                إدارة المستخدمين
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="content">
+                        <h2 class="text-2xl font-bold mb-4">مرحباً ${currentUser.name}</h2>
+                        <p class="text-gray-600">اختر قسم من الأعلى للبدء</p>
+                    </div>
+                    
+                    <div id="usersContent" style="display:none;"></div>
+                </div>
+            `;
+        }
+
+        function showUsers() {
+            document.getElementById('content').style.display = 'none';
+            document.getElementById('usersContent').style.display = 'block';
+            renderUsersPage();
+        }
+
+        function showCourses() {
+            document.getElementById('content').style.display = 'block';
+            document.getElementById('usersContent').style.display = 'none';
+        }
+
+        // صفحة تسجيل الدخول
+        if (!currentUser) {
+            document.getElementById('app').innerHTML = `
+                <div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+                    <div class="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
+                        <div class="text-center mb-8">
+                            <div class="bg-indigo-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <span class="text-white text-3xl">🔒</span>
+                            </div>
+                            <h1 class="text-2xl font-bold">نظام إدارة الدورات</h1>
+                        </div>
+                        <form onsubmit="login(event)">
+                            <div class="mb-4">
+                                <label class="block mb-2 font-semibold">اسم المستخدم</label>
+                                <input type="text" id="username" class="w-full px-4 py-3 border rounded-lg" required>
+                            </div>
+                            <div class="mb-4">
+                                <label class="block mb-2 font-semibold">كلمة المرور</label>
+                                <input type="password" id="password" class="w-full px-4 py-3 border rounded-lg" required>
+                            </div>
+                            <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 font-semibold">
+                                تسجيل الدخول
+                            </button>
+                        </form>
+                        <div class="mt-4 text-center text-sm text-gray-500">
+                            <p>للتجربة: admin / admin123</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
